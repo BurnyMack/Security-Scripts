@@ -19,6 +19,16 @@ pip install -e .
 | `secscripts.log` | `configure()` — a stderr logger wired to the verbosity flags (data on stdout, logs on stderr). |
 | `secscripts.hashing` | `sha256_file()`, `sha256_bytes()`, `manifest_entry()`, `build_manifest()` — streaming SHA-256 and evidence-manifest helpers. |
 | `secscripts.progress` | `Progress` — a TTY-aware progress bar with ETA (silent when not a TTY). |
+| `secscripts.findings` | The shared finding record, and `emit_findings()`, which neutralises terminal control characters and CSV formulas. |
+| `secscripts.safeio` | Size-capped reads of files, JSON, XML, zip and gzip; failures raise `InputError`. |
+| `secscripts.tool` | `build_tool_parser()` / `run()` — the entry point of the analysis tools. |
+| `secscripts.timewindow` | Sliding-window bursts and the shared logon-attack rules. |
+| `secscripts.logtime` | Times for logs that omit the year or zone. |
+| `secscripts.records` | Load a list of records from a JSON or CSV export. |
+| `secscripts.rootfs` | Read files under a root without following links out of it. |
+| `secscripts.indicators` | Find, defang and refang IOCs; entropy. |
+| `secscripts.pcap` / `pcapbuild` | pcap and pcapng reader; synthetic captures for samples. |
+| `secscripts.testing` | Block the network and detect changed files in tests. |
 | `secscripts.candidates` | `from_wordlist()`, `from_mask()`, `apply_rules()`, `load_rules()` — password-candidate generators (wordlist, hashcat-style mask, rule subset) shared by the crackers. |
 | `secscripts.crack` | `search()` — parallel candidate search (multiprocessing `imap`) with ordered first-match, progress, and resumable check-pointing. |
 

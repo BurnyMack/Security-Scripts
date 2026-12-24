@@ -99,3 +99,55 @@ def test_cli_xlsx_output(tmp_path):
     )
     assert rc == 0
     assert (tmp_path / "apache_parsed_data.xlsx").is_file()
+
+
+# --- combined Apache, W3C IIS and ISO-8601 syslog ---
+
+
+def _parser(tmp_path, text):
+    path = tmp_path / "x.log"
+    path.write_text(text)
+    return LogParse(str(path))
+
+
+def test_apache_combined_keeps_referrer_and_agent(tmp_path):
+    parser = _parser(
+        tmp_path,
+        '10.0.0.1 - frank [10/Oct/2023:12:34:56 +0000] "GET /a HTTP/1.1" 304 - '
+        '"http://ref/" "Mozilla \\"quoted\\""\n',
+    )
+    assert parser.detect() == "apache"
+    record = parser.parse("apache")[0]
+    assert record["Referrer"] == "http://ref/"
+    assert record["User Agent"] == 'Mozilla \\"quoted\\"'
+    assert record["Bytes Sent"] == "-"
+
+
+def test_w3c_iis(tmp_path):
+    parser = _parser(
+        tmp_path,
+        "#Software: Microsoft Internet Information Services 10.0\n"
+        "#Fields: date time cs-method cs-uri-stem cs-uri-query c-ip cs(User-Agent) sc-status\n"
+        "2023-10-10 12:00:00 GET /p id=1 10.0.0.1 Mozilla/5.0+(X11) 200\n"
+        "short line\n",
+    )
+    assert parser.detect() == "iis"
+    records = parser.parse("iis")
+    assert len(records) == 1
+    assert records[0]["URL"] == "/p?id=1"
+    assert records[0]["User Agent"] == "Mozilla/5.0 (X11)"
+
+
+def test_iso_syslog(tmp_path):
+    parser = _parser(tmp_path, "2026-01-01T10:00:00.123+00:00 host sshd: hello\n")
+    assert parser.detect() == "syslog"
+    assert parser.parse("syslog")[0]["Process"] == "sshd"
+
+
+def test_long_line_without_spaces_is_fast(tmp_path):
+    assert _parser(tmp_path, "a" * 200_000 + "\n").parse("apache") == []
+
+
+def test_lines_can_be_supplied_directly():
+    line = '1.2.3.4 - - [10/Oct/2023:12:34:56 +0000] "GET /" 200 1'
+    assert LogParse("unused", lines=[line]).parse("apache")[0]["IP"] == "1.2.3.4"

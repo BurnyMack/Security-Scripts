@@ -30,6 +30,7 @@ test = [
     "XlsxWriter==3.2.9",
     "passlib==1.7.4",
     "Faker==40.36.0",
+    "olefile==0.47",
 ]
 
 [tool.setuptools]

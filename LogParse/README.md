@@ -79,8 +79,11 @@ skip detection.
   line by line.
 - **pcap** needs `dpkt` (`dpkt_fix` in `requirements.txt`) and is not part of
   auto-detection — pass `--format pcap` explicitly.
-- The **IIS** parser targets a space-separated W3C-style line
-  (`date time c-ip method uri status bytes "user-agent"`); IIS logs with a
-  different selected field set need the regex in `LogParse.py` adjusted.
+- **IIS** logs with a `#Fields:` header are read as W3C extended, whatever
+  columns they select. Without the header, the parser expects the simplified
+  line `date time c-ip method uri status bytes "user-agent"`.
+- **Apache** common and combined formats are read; combined lines also give
+  `Referrer` and `User Agent`.
+- **syslog** accepts both `Jan  1 10:00:00` and ISO-8601 timestamps.
 - `LogParse.py` and `LogAnalyse.py` are importable library modules;
   `CLIParse.py` is the entry point.
