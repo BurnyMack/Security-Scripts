@@ -15,11 +15,18 @@ import socket
 # Line-oriented regexes shared by the parsers and by format auto-detection, so
 # both agree on exactly what each format looks like (single source of truth).
 PATTERNS = {
-    "apache": r'(?P<ip>\S+) - - \[(?P<timestamp>.*?)\] "(?P<request>.*?)" (?P<status>\d+) (?P<size>\d+)',
+    # Common and combined formats; referrer and agent are present in the latter.
+    "apache": r'(?<!\S)(?P<ip>\S+) \S+ \S+ \[(?P<timestamp>[^\]]*)\] "(?P<request>.*?)" '
+    r"(?P<status>\d+) (?P<size>\d+|-)"
+    r'(?: "(?P<referrer>(?:[^"\\]|\\.)*)" "(?P<agent>(?:[^"\\]|\\.)*)")?',
     "iis": r'^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (\S+) (\S+) (\S+) (\d+) (\d+) "([^"]*)"',
     "syslog": r"^(\S+ +\d+ \d+:\d+:\d+) (\S+) (\S+)\[(\d+)\]: (.*)",
     "cef": r"CEF:(\d+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|(\d+)\|(.+)",
 }
+# Newer syslog daemons write ISO-8601 timestamps and may omit the PID.
+SYSLOG_ISO = r"^(\d{4}-\d{2}-\d{2}T\S+) (\S+) ([^\s\[:]+)(?:\[(\d+)\])?: (.*)"
+# W3C extended (the IIS default) declares its columns in this directive.
+W3C_FIELDS = "#Fields:"
 # YARA rules span multiple lines, so detection scans the whole file rather than
 # matching line by line.
 YARA_PATTERN = r"rule\s+(\w+)\s+{([\s\S]*?)}"
@@ -28,76 +35,105 @@ TEXT_FORMATS = ("apache", "iis", "syslog", "cef", "yara")
 
 
 class LogParse:
-    def __init__(self, data):
+    def __init__(self, data, lines=None):
+        """Parse the file at ``data``, or ``lines`` if they are already loaded."""
         self.data = data
+        self.lines = lines
+
+    def _lines(self):
+        if self.lines is not None:
+            yield from self.lines
+            return
+        with open(self.data, encoding="utf-8", errors="replace") as handle:
+            yield from handle
 
     def Apache(self):
         log_regex = re.compile(PATTERNS["apache"])
         results = []
-        with open(self.data) as log_file:
-            for line in log_file:
-                match = log_regex.search(line)
-                if match:
-                    ip = match.group("ip")
-                    timestamp = match.group("timestamp")
-                    request = match.group("request")
-                    status = match.group("status")
-                    size = match.group("size")
-                    results.append(
-                        {
-                            "IP": ip,
-                            "timestamp": timestamp,
-                            "URL": request,
-                            "Status Code": status,
-                            "Bytes Sent": size,
-                        }
-                    )
+        for line in self._lines():
+            match = log_regex.search(line)
+            if match:
+                record = {
+                    "IP": match.group("ip"),
+                    "timestamp": match.group("timestamp"),
+                    "URL": match.group("request"),
+                    "Status Code": match.group("status"),
+                    "Bytes Sent": match.group("size"),
+                }
+                if match.group("agent") is not None:
+                    record["Referrer"] = match.group("referrer")
+                    record["User Agent"] = match.group("agent")
+                results.append(record)
 
         return results
 
     def IIS(self):
         log_regex = re.compile(PATTERNS["iis"])
         results = []
-        with open(self.data) as log_file:
-            for line in log_file:
-                match = log_regex.match(line)
-                if match:
-                    results.append(
-                        {
-                            "Date": match.group(1),
-                            "Time": match.group(2),
-                            "Client IP": match.group(3),
-                            "HTTP Method": match.group(4),
-                            "URL": match.group(5),
-                            "Status Code": match.group(6),
-                            "Bytes Sent": match.group(7),
-                            "User Agent": match.group(8),
-                        }
-                    )
+        fields = None  # set by a W3C "#Fields:" directive
+        for line in self._lines():
+            if line.startswith(W3C_FIELDS):
+                fields = line[len(W3C_FIELDS) :].split()
+                continue
+            if fields is not None:
+                record = self._w3c_record(fields, line)
+                if record:
+                    results.append(record)
+                continue
+            match = log_regex.match(line)
+            if match:
+                results.append(
+                    {
+                        "Date": match.group(1),
+                        "Time": match.group(2),
+                        "Client IP": match.group(3),
+                        "HTTP Method": match.group(4),
+                        "URL": match.group(5),
+                        "Status Code": match.group(6),
+                        "Bytes Sent": match.group(7),
+                        "User Agent": match.group(8),
+                    }
+                )
 
         return results
 
+    @staticmethod
+    def _w3c_record(fields, line):
+        """One W3C extended log line as an IIS record, or None."""
+        values = line.split()
+        if line.startswith("#") or len(values) != len(fields):
+            return None
+        row = dict(zip(fields, values, strict=True))
+        url = row.get("cs-uri-stem", "")
+        if row.get("cs-uri-query", "-") != "-":
+            url += "?" + row["cs-uri-query"]
+        return {
+            "Date": row.get("date", ""),
+            "Time": row.get("time", ""),
+            "Client IP": row.get("c-ip", ""),
+            "HTTP Method": row.get("cs-method", ""),
+            "URL": url,
+            "Status Code": row.get("sc-status", ""),
+            "Bytes Sent": row.get("sc-bytes", ""),
+            # IIS writes spaces in the user agent as "+".
+            "User Agent": row.get("cs(User-Agent)", "").replace("+", " "),
+        }
+
     def Syslog(self):
-        syslog_regex = re.compile(PATTERNS["syslog"])
+        patterns = [re.compile(PATTERNS["syslog"]), re.compile(SYSLOG_ISO)]
         results = []
-        with open(self.data) as log_file:
-            for line in log_file:
-                match = syslog_regex.match(line)
-                if match:
-                    timestamp = match.group(1)
-                    hostname = match.group(2)
-                    process = match.group(3)
-                    pid = match.group(4)
-                    message = match.group(5)
-                    results.append(
-                        {
-                            "Timestamp": timestamp,
-                            "Hostname": hostname,
-                            "Process": process,
-                            "PID": pid,
-                            "Message": message,
-                        }
-                    )
+        for line in self._lines():
+            match = patterns[0].match(line) or patterns[1].match(line)
+            if match:
+                results.append(
+                    {
+                        "Timestamp": match.group(1),
+                        "Hostname": match.group(2),
+                        "Process": match.group(3),
+                        "PID": match.group(4) or "",
+                        "Message": match.group(5),
+                    }
+                )
 
         return results
 
@@ -207,16 +243,21 @@ class LogParse:
         """
         line_regexes = {fmt: re.compile(PATTERNS[fmt]) for fmt in PATTERNS}
         counts = dict.fromkeys(line_regexes, 0)
-        with open(self.data, encoding="utf-8", errors="replace") as handle:
-            head = ""
-            for index, line in enumerate(handle):
-                if index < max_lines:
-                    head += line
-                    for fmt, regex in line_regexes.items():
-                        if regex.search(line):
-                            counts[fmt] += 1
-                else:
-                    break
+        syslog_iso = re.compile(SYSLOG_ISO)
+        head = ""
+        w3c = False
+        for index, line in enumerate(self._lines()):
+            if index >= max_lines:
+                break
+            head += line
+            w3c = w3c or line.startswith(W3C_FIELDS)
+            for fmt, regex in line_regexes.items():
+                if regex.search(line):
+                    counts[fmt] += 1
+            if syslog_iso.match(line):
+                counts["syslog"] += 1
+        if w3c:
+            return "iis"
         yara_hits = len(re.findall(YARA_PATTERN, head))
         if yara_hits:
             counts["yara"] = yara_hits
