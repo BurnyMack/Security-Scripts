@@ -254,3 +254,9 @@ def test_client_rule_moving_mail_out_of_sight(tmp_path):
     event["OperationProperties"] = [{"Name": "RuleActions", "Value": actions}]
     path = put(tmp_path / "a.json", json.dumps([event]))
     assert "hiding-rule" in categories("M365MailboxRules", path)
+
+
+def test_damaged_csv_is_an_error_not_a_traceback(tmp_path):
+    put(tmp_path / "report.csv", "user,mfa_active\na\rb,true\n")
+    code, _, err = run("AWSExposureCheck", tmp_path)
+    assert code == 1 and "could not process input" in err

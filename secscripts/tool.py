@@ -8,6 +8,7 @@ failures on hostile input become a message on stderr and exit code 1.
 from __future__ import annotations
 
 import argparse
+import csv
 import logging
 import struct
 import zipfile
@@ -32,6 +33,7 @@ _PARSE_ERRORS = (
     struct.error,
     zlib.error,
     zipfile.BadZipFile,
+    csv.Error,
 )
 
 Body = Callable[[argparse.Namespace, logging.Logger], list]
