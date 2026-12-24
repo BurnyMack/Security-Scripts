@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import math
 import re
 from collections import Counter
 from urllib.parse import urlsplit
@@ -33,6 +34,14 @@ def refang(text: str) -> str:
     text = re.sub(r"\[\.\]|\(\.\)|\{\.\}|\[dot\]", ".", text, flags=re.IGNORECASE)
     text = re.sub(r"\[@\]|\[at\]", "@", text, flags=re.IGNORECASE)
     return text.replace("[://]", "://").replace("[:]", ":")
+
+
+def entropy(data: bytes) -> float:
+    """Shannon entropy in bits per byte (0 to 8)."""
+    if not data:
+        return 0.0
+    size = len(data)
+    return -sum(n / size * math.log2(n / size) for n in Counter(data).values())
 
 
 def defang(value: str) -> str:

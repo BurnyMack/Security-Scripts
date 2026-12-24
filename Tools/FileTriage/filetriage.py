@@ -14,11 +14,9 @@ without following symlinks.
 """
 
 import hashlib
-import math
 import os
 import re
 import sys
-from collections import Counter
 from pathlib import Path
 
 if __package__ in (None, ""):
@@ -26,6 +24,7 @@ if __package__ in (None, ""):
 
 from secscripts import indicators  # noqa: E402
 from secscripts.findings import finding  # noqa: E402
+from secscripts.indicators import entropy  # noqa: E402
 from secscripts.safeio import InputError, read_bytes  # noqa: E402
 from secscripts.tool import build_tool_parser, positive_int, run  # noqa: E402
 
@@ -71,14 +70,6 @@ RULES = (
     ("persistence", rb"CurrentVersion\\Run|schtasks(?:\.exe)?\s+/create"),
     ("shadow copy deletion", rb"vssadmin(?:\.exe)?\s+delete\s+shadows"),
 )
-
-
-def entropy(data: bytes) -> float:
-    """Shannon entropy in bits per byte (0 to 8)."""
-    if not data:
-        return 0.0
-    size = len(data)
-    return -sum(n / size * math.log2(n / size) for n in Counter(data).values())
 
 
 def detect_type(data: bytes) -> str:
