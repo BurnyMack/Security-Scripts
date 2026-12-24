@@ -1,0 +1,17 @@
+# WebAttackDetector
+
+Finds SQL injection, path traversal, scanner user agents and webshell requests in
+Apache (common or combined) and IIS W3C logs, using the `LogParse` parsers.
+
+```
+pip install -e .
+python Tools/WebAttackDetector/webattackdetector.py access.log --output-format json
+```
+
+Hits are grouped by client, attack and whether the server answered 2xx: a
+successful one is `high`. Matching is signature-based, so it will miss novel or
+heavily obfuscated payloads, and POST bodies are not in access logs. Try it:
+
+```
+python Tools/WebAttackDetector/make_sample.py /tmp/web && python Tools/WebAttackDetector/webattackdetector.py /tmp/web/access.log
+```
