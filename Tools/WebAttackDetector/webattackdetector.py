@@ -37,6 +37,8 @@ SQLI = re.compile(
 TRAVERSAL = re.compile(
     r"(?:\.\.[/\\]){2}|/etc/passwd|/etc/shadow|\bwin\.ini\b|\bboot\.ini\b", _FLAGS
 )
+# A JNDI lookup, including the nested "${lower:j}" spellings used to hide it.
+LOG4SHELL = re.compile(r"\$\{[^\n]{0,30}?(?:jndi\s*:|\$\{(?:lower|upper|env|sys|::-))", _FLAGS)
 SCANNER = re.compile(
     r"sqlmap|nikto|nmap|masscan|dirbuster|gobuster|wpscan|nuclei|acunetix|nessus|zgrab"
     r"|feroxbuster|\bffuf\b",
@@ -58,7 +60,7 @@ def _when(record):
         return None
 
 
-def categories(url: str, agent: str):
+def categories(url: str, agent: str, referrer: str = ""):
     """The attack categories a request matches."""
     decoded = unquote_plus(unquote_plus(url))
     if SQLI.search(decoded):
@@ -67,6 +69,8 @@ def categories(url: str, agent: str):
         yield "path-traversal"
     if WEBSHELL.search(decoded):
         yield "webshell"
+    if any(LOG4SHELL.search(value) for value in (decoded, agent, referrer)):
+        yield "log4shell"
     if SCANNER.search(agent) or SCANNER.search(decoded):
         yield "scanner"
 
@@ -98,7 +102,7 @@ def body(args, logger):
         client = record.get("IP") or record.get("Client IP", "")
         url = record["URL"]
         status = record["Status Code"]
-        for category in categories(url, record.get("User Agent", "")):
+        for category in categories(url, record.get("User Agent", ""), record.get("Referrer", "")):
             key = (client, category, status.startswith("2"))
             group = groups.setdefault(
                 key, {"count": 0, "first": _when(record), "example": url, "statuses": set()}

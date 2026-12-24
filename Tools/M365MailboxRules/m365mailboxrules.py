@@ -66,6 +66,10 @@ def check_rule(event, internal, add):
     user = str(event.get("UserId", "?"))
     domains = set(internal) or ({user.rsplit("@", 1)[1].lower()} if "@" in user else set())
     rule = settings.get("name") or settings.get("rulename") or "(unnamed)"
+    # An admin changing someone else's mailbox: name the mailbox, not just them.
+    mailbox = settings.get("identity", "")
+    if str(event.get("Operation", "")).lower() == "set-mailbox" and mailbox:
+        user = f"{user} on mailbox {mailbox}"
     actions = settings.get("ruleactions", "")
 
     targets = " ".join(settings.get(name, "") for name in FORWARD)
@@ -137,7 +141,7 @@ def body(args, logger):
             rights = parameters(event)
             if "fullaccess" in rights.get("accessrights", "").lower():
                 add("medium", "mailbox-permission",
-                    f"{user} gave {rights.get('user', '?')} full access to {target}",
+                    f"{user} gave {rights.get('user', '?')} full access to {rights.get('identity') or target}",
                     event, user=user)  # fmt: skip
     return findings
 

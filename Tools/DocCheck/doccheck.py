@@ -80,7 +80,12 @@ def check_ooxml(data, add, max_bytes):
             budget -= len(content)
             if name.endswith(".rels"):
                 _check_relationships(content, member.filename, add)
-            elif re.search(rb"\bDDE(?:AUTO)?\b[^<]{0,20}[\"\\ ]|<ddeLink", content):
+                continue
+            # Word joins a field's instruction runs, so "DDE" + "AUTO" is one.
+            joined = b"".join(re.findall(rb"<w:instrText[^<>]*>([^<]*)<", content))
+            if re.search(rb"^\s*DDE(?:AUTO)?\b|<ddeLink", joined) or re.search(
+                rb"\bDDE(?:AUTO)?\b[^<]{0,20}[\"\\ ]|<ddeLink", content
+            ):
                 add("high", "dde", f"DDE field or link in {member.filename}")
 
 

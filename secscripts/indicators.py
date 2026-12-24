@@ -16,7 +16,9 @@ ENCODED_POWERSHELL = (
 # A download piped into a shell, however the shell is spelled.
 PIPE_TO_SHELL = (
     r"\b(?:curl|wget)\b[^|\n]{0,300}\|\s*(?:sudo\s+(?:-\S+\s+){0,5})?"
-    r"(?:(?:/usr)?(?:/local)?/bin/)?(?:env\s+)?(?:ba|z|da)?sh\b"
+    r"(?:(?:/usr)?(?:/local)?/bin/)?(?:env\s+)?"
+    # Interpreters only count when they run the download itself, not -m or -c.
+    r"(?:(?:ba|z|da)?sh\b|(?:python[\d.]*|perl|ruby)\b(?!\s+-[a-zA-Z]))"
 )
 _URL = re.compile(r"\b(?:https?|ftp)://[^\s<>\"'`\x00-\x1f]+", re.IGNORECASE)
 _EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}\b")
@@ -42,7 +44,7 @@ def refang(text: str) -> str:
     """Undo common defanging: ``hxxp``, ``[.]``, ``[at]`` and friends."""
     text = re.sub(r"\bhxxp(s?)(?=\[?:)", r"http\1", text, flags=re.IGNORECASE)
     text = re.sub(r"\[\.\]|\(\.\)|\{\.\}|\[dot\]", ".", text, flags=re.IGNORECASE)
-    text = re.sub(r"\[@\]|\[at\]", "@", text, flags=re.IGNORECASE)
+    text = re.sub(r"\[@\]|\[at\]|\(@\)|\{@\}|\(at\)", "@", text, flags=re.IGNORECASE)
     return text.replace("[://]", "://").replace("[:]", ":")
 
 

@@ -21,6 +21,7 @@ python Tools/WinEventHunter/wineventhunter.py security.xml system.xml
 | 1102, 104 | log cleared |
 | 4104 | suspicious PowerShell |
 
-The logon thresholds are the same flags as AuthBruteForce. CSV exports
-(`Get-WinEvent ... | Export-Csv`) work too, but fields are recovered from the
-English message text, so prefer XML. Use `--dayfirst` for day/month/year dates.
+The logon thresholds are the same flags as AuthBruteForce. CSV from
+`Get-WinEvent ... | Export-Csv` or Event Viewer's "Save as CSV" works too, but
+fields are recovered from the English message text, so prefer XML. Use
+`--dayfirst` for day/month/year dates.

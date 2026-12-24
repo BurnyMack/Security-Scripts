@@ -1,6 +1,7 @@
 # WebAttackDetector
 
-Finds SQL injection, path traversal, scanner user agents and webshell requests in
+Finds SQL injection, path traversal, Log4Shell lookups, scanner user agents and
+webshell requests in
 Apache (common or combined) and IIS W3C logs, using the `LogParse` parsers.
 
 ```

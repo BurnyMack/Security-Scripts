@@ -56,6 +56,7 @@ SERVICE_FILES = (
     "Library/LaunchDaemons/*.plist",
     "Library/LaunchAgents/*.plist",
 )
+SERVICE_DIRS = ("etc/systemd/system", "Library/LaunchDaemons")
 # Fixed, read-only commands run from system directories only, never via a shell.
 COMMAND_DIRS = ("/usr/sbin", "/usr/bin", "/sbin", "/bin")
 
@@ -169,7 +170,9 @@ def snapshot(root, extra=(), logger=None):
         raise InputError(f"no such directory: {base}")
     passwd = [real for _, real in matches(base, ["etc/passwd"]) if real]
     users = parse_passwd(passwd[0].read_text(errors="replace")) if passwd else {}
-    services = sorted(name for name, _ in matches(base, SERVICE_FILES)) or None
+    services = sorted(name for name, _ in matches(base, SERVICE_FILES))
+    if not services and not any((base / d).is_dir() for d in SERVICE_DIRS):
+        services = None  # nowhere to look, as opposed to nothing enabled
     ports = None
     if live and platform.system() == "Darwin":
         users = (

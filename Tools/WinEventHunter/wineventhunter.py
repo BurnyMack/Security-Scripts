@@ -99,20 +99,27 @@ def from_xml(text, name, dayfirst):
 
 
 def from_csv(text, name, dayfirst):
-    """Events from ``Get-WinEvent | Export-Csv`` output."""
+    """Events from ``Get-WinEvent | Export-Csv`` or Event Viewer's "Save as CSV"."""
     csv.field_size_limit(16 * 1024 * 1024)
     lines = io.StringIO(text)
     if text.startswith("#TYPE"):
         lines.readline()
     try:
         reader = csv.DictReader(lines)
-        if not {"Id", "TimeCreated"} <= set(reader.fieldnames or ()):
-            raise InputError(f"{name} lacks the Id and TimeCreated columns")
+        columns = set(reader.fieldnames or ())
+        if {"Id", "TimeCreated"} <= columns:
+            number, when = "Id", "TimeCreated"
+        elif {"Event ID", "Date and Time"} <= columns:
+            number, when = "Event ID", "Date and Time"
+        else:
+            raise InputError(f"{name} lacks the event ID and time columns")
         for row in reader:
-            message = (row.get("Message") or "").replace("\r\n", "\n")
+            # Event Viewer gives the message column no heading.
+            message = row.get("Message") or "".join(row.get(None) or [])
+            message = message.replace("\r\n", "\n")
             record = {
-                "id": (row.get("Id") or "").strip(),
-                "time": _time(row.get("TimeCreated") or "", dayfirst),
+                "id": (row.get(number) or "").strip(),
+                "time": _time(row.get(when) or "", dayfirst),
                 "computer": row.get("MachineName") or "",
                 "ScriptBlockText": message,
             }
