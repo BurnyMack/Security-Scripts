@@ -129,9 +129,19 @@ def parse_netstat(text):
     )
 
 
-def _from_command(parser, *argv):
+def _from_command(logger, parser, *argv):
+    """Parsed command output, or None if the section could not be collected.
+
+    A running system always has services and listeners, so an empty result means
+    the command was blocked or failed. Recording it as empty would later report
+    everything as newly added.
+    """
     output = run_command(*argv)
-    return None if output is None else parser(output)
+    parsed = None if output is None else parser(output)
+    if not parsed:
+        logger.warning("nothing from %r; that section will not be compared", argv[0])
+        return None
+    return parsed
 
 
 def collect_files(root, extra, logger):
@@ -160,15 +170,17 @@ def snapshot(root, extra=(), logger=None):
     services = sorted(name for name, _ in matches(base, SERVICE_FILES)) or None
     ports = None
     if live and platform.system() == "Darwin":
-        users = _from_command(parse_dscl, "dscl", ".", "-list", "/Users", "UniqueID") or users
-        services = _from_command(parse_launchctl, "launchctl", "list")
-        ports = _from_command(parse_netstat, "netstat", "-an", "-p", "tcp")
+        users = (
+            _from_command(logger, parse_dscl, "dscl", ".", "-list", "/Users", "UniqueID") or users
+        )
+        services = _from_command(logger, parse_launchctl, "launchctl", "list")
+        ports = _from_command(logger, parse_netstat, "netstat", "-an", "-p", "tcp")
     elif live:
         services = _from_command(
-            parse_systemctl, "systemctl", "list-unit-files", "--type=service",
+            logger, parse_systemctl, "systemctl", "list-unit-files", "--type=service",
             "--state=enabled", "--no-legend", "--plain",
-        ) or services  # fmt: skip
-        ports = _from_command(parse_ss, "ss", "-H", "-lntu")
+        )  # fmt: skip
+        ports = _from_command(logger, parse_ss, "ss", "-H", "-lntu")
     files = collect_files(base, [e.lstrip("/") for e in extra], logger)
     if not (users or files):
         raise InputError(f"nothing to snapshot under {base}: no passwd or key files")

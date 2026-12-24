@@ -58,3 +58,10 @@ def test_commands_come_only_from_system_directories(tmp_path, monkeypatch):
     fake.chmod(0o755)
     monkeypatch.setenv("PATH", str(tmp_path))
     assert "hijacked" not in (tool.run_command("ss", "-H", "-lntu") or "")
+
+
+def test_blocked_command_is_not_recorded_as_empty(monkeypatch):
+    monkeypatch.setattr(tool, "run_command", lambda *argv: "")
+    data = tool.snapshot(None)
+    assert data["services"] is None
+    assert data["ports"] is None

@@ -1,7 +1,7 @@
 # BaselineDiff
 
 Records users, enabled services, listening ports and hashes of key files, then
-reports what changed. Linux and macOS.
+reports what changed. Linux and macOS (listening ports are TCP only on macOS).
 
 ```
 pip install -e .
