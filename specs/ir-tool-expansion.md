@@ -55,6 +55,12 @@
 - [ ] Anything shared between tools (finding record, output sanitising, size limits) goes in
       `secscripts` and is built first.
 - [ ] The web attack detector reuses the `LogParse` parsers.
+- [ ] Findings use one record defined in `secscripts`: timestamp (UTC), tool, severity,
+      category, source, summary, details. The super-timeline reads it directly.
+- [ ] The PCAP and beacon tools share a standard-library pcap and pcapng reader.
+- [ ] Detection thresholds have documented defaults and command-line overrides, with tests on
+      both sides of each boundary.
+- [ ] Each stage reaches `main` through its own pull request, shared helpers in the first.
 
 ## 4. Acceptance Criteria
 
@@ -79,7 +85,7 @@ Each applies to all sixteen tools.
 
 | ID | Question | Status | Answer |
 |---|---|---|---|
-| OQ-01 | How is packet capture read, given `dpkt_fix` is excluded from CI because it does not build? | open | |
-| OQ-02 | How are detection thresholds (failed logins, beacon regularity, DNS name length) set? | open | |
-| OQ-03 | Do the tools share one finding record format? | open | |
-| OQ-04 | How does the work reach `main`? | open | |
+| OQ-01 | How is packet capture read, given `dpkt_fix` is excluded from CI because it does not build? | resolved | 2026-12-24: own standard-library reader for pcap and pcapng (Ethernet, IP, TCP, UDP, DNS, TLS server names), shared by the PCAP and beacon tools. No new dependency. |
+| OQ-02 | How are detection thresholds (failed logins, beacon regularity, DNS name length) set? | resolved | 2026-12-24: documented defaults, each overridable by a command-line flag. Tests cover both sides of each boundary. |
+| OQ-03 | Do the tools share one finding record format? | resolved | 2026-12-24: yes. One finding record defined in `secscripts`: timestamp (UTC), tool, severity, category, source, summary, details. |
+| OQ-04 | How does the work reach `main`? | resolved | 2026-12-24: one pull request per stage, shared helpers in the first. |
