@@ -18,6 +18,8 @@ from xml.etree import ElementTree
 
 DEFAULT_MAX_BYTES = 256 * 1024 * 1024
 MAX_RATIO = 200
+# Longer than any server or daemon writes; such lines are reported, not parsed.
+MAX_LINE = 1024 * 1024
 _RATIO_FLOOR = 1024 * 1024  # small members may compress extremely well
 
 

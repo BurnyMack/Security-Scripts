@@ -11,7 +11,17 @@ import argparse
 import logging
 import sys
 
+from .findings import sanitize_text
+
 _DEFAULT_FORMAT = "%(levelname)s: %(message)s"
+
+
+class _SafeFormatter(logging.Formatter):
+    """Messages quote file names and data from evidence, so escape controls."""
+
+    def formatMessage(self, record):
+        record.message = sanitize_text(record.message)
+        return super().formatMessage(record)
 
 
 def configure(
@@ -46,7 +56,7 @@ def configure(
     for handler in list(logger.handlers):
         logger.removeHandler(handler)
     handler = logging.StreamHandler(stream=sys.stderr)
-    handler.setFormatter(logging.Formatter(_DEFAULT_FORMAT))
+    handler.setFormatter(_SafeFormatter(_DEFAULT_FORMAT))
     handler.setLevel(level)
     logger.addHandler(handler)
     logger.propagate = False

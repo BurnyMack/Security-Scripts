@@ -24,11 +24,10 @@ if __package__ in (None, ""):
 
 from LogParse.LogParse import LogParse  # noqa: E402
 from secscripts.findings import finding, parse_time  # noqa: E402
-from secscripts.safeio import InputError, read_text  # noqa: E402
+from secscripts.safeio import MAX_LINE, InputError, read_text  # noqa: E402
 from secscripts.tool import build_tool_parser, run  # noqa: E402
 
 TOOL = "webattackdetector"
-MAX_LINE = 16384
 _FLAGS = re.IGNORECASE
 SQLI = re.compile(
     r"\bunion\b[\s/*()]{1,20}(?:all[\s/*()]{1,20})?select\b|'\s{0,5}or\s{1,5}'?\w{1,10}'?\s{0,5}="
@@ -80,7 +79,9 @@ def _severity(category: str, succeeded: bool) -> str:
 
 def body(args, logger):
     lines = read_text(args.path, args.max_bytes).splitlines(keepends=True)
-    parser = LogParse(args.path, lines=[x for x in lines if len(x) <= MAX_LINE])
+    short = [x for x in lines if len(x) <= MAX_LINE]
+    oversized = len(lines) - len(short)
+    parser = LogParse(args.path, lines=short)
     log_format = args.format or parser.detect()
     if log_format not in ("apache", "iis"):
         raise InputError(f"{args.path} looks like {log_format}, not a web access log")
@@ -88,6 +89,9 @@ def body(args, logger):
     if not records:
         raise InputError(f"{args.path} has no {log_format} requests")
     logger.info("%d requests (%s)", len(records), log_format)
+    expected = sum(1 for x in lines if x.strip() and not x.startswith("#"))
+    if expected > len(records):
+        logger.warning("skipped %d line(s) that could not be read", expected - len(records))
 
     groups = {}
     for record in records:
@@ -102,7 +106,18 @@ def body(args, logger):
             group["count"] += 1
             group["statuses"].add(status)
 
-    return [
+    findings = []
+    if oversized:
+        findings.append(
+            finding(
+                TOOL,
+                "medium",
+                "oversized-line",
+                f"{oversized} line(s) over {MAX_LINE} characters were not examined",
+                source=args.path,
+            )
+        )
+    return findings + [
         finding(
             TOOL,
             _severity(category, succeeded),

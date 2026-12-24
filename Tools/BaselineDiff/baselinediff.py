@@ -17,9 +17,11 @@ Nothing on the host is changed. The only file written is the snapshot named by
 
 import json
 import logging
+import os
 import platform
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 if __package__ in (None, ""):
@@ -148,7 +150,7 @@ def collect_files(root, extra, logger):
     hashes = {}
     for name, real in matches(root, [*KEY_FILES, *extra]):
         if real is None:
-            hashes[name] = "outside-root"
+            hashes[name] = "missing-target"
             continue
         try:
             hashes[name] = sha256_file(real)
@@ -191,6 +193,25 @@ def snapshot(root, extra=(), logger=None):
         "ports": ports,
         "files": files,
     }
+
+
+def write_snapshot(target, data, force):
+    """Create the snapshot, never writing through an existing file or link."""
+    if not force:
+        try:
+            with open(target, "x", encoding="utf-8") as handle:
+                json.dump(data, handle, indent=2)
+        except FileExistsError:
+            raise InputError(f"{target} exists (use --force to replace it)") from None
+        return
+    # Replacing the name, not opening it, so a planted link is not followed.
+    descriptor, temporary = tempfile.mkstemp(dir=target.parent, suffix=".tmp")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=2)
+        os.replace(temporary, target)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
 
 
 def load_snapshot(path, max_bytes):
@@ -256,11 +277,7 @@ def body(args, logger):
         if args.baseline or not args.output:
             raise InputError("snapshot takes -o FILE and no other files")
         data = snapshot(args.root, args.file, logger)
-        try:
-            with open(args.output, "x" if not args.force else "w", encoding="utf-8") as handle:
-                json.dump(data, handle, indent=2)
-        except FileExistsError:
-            raise InputError(f"{args.output} exists (use --force to replace it)") from None
+        write_snapshot(Path(args.output), data, args.force)
         return [
             finding(
                 TOOL,

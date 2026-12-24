@@ -16,11 +16,11 @@ import socket
 # both agree on exactly what each format looks like (single source of truth).
 PATTERNS = {
     # Common and combined formats; referrer and agent are present in the latter.
-    "apache": r'(?<!\S)(?P<ip>\S+) \S+ \S+ \[(?P<timestamp>[^\]]*)\] "(?P<request>.*?)" '
+    "apache": r'^(?:[\w.-]+:\d+ )?(?P<ip>\S+) \S+ .*? \[(?P<timestamp>[^\]]*)\] "(?P<request>.*?)" '
     r"(?P<status>\d+) (?P<size>\d+|-)"
-    r'(?: "(?P<referrer>(?:[^"\\]|\\.)*)" "(?P<agent>(?:[^"\\]|\\.)*)")?',
+    r'(?: "(?P<referrer>[^"\\]*(?:\\.[^"\\]*)*)" "(?P<agent>[^"\\]*(?:\\.[^"\\]*)*)")?',
     "iis": r'^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (\S+) (\S+) (\S+) (\d+) (\d+) "([^"]*)"',
-    "syslog": r"^(\S+ +\d+ \d+:\d+:\d+) (\S+) (\S+)\[(\d+)\]: (.*)",
+    "syslog": r"^(\S+ +\d+ \d+:\d+:\d+) (\S+) ([^\s\[:]+)(?:\[(\d+)\])?: (.*)",
     "cef": r"CEF:(\d+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|(\d+)\|(.+)",
 }
 # Newer syslog daemons write ISO-8601 timestamps and may omit the PID.

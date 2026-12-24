@@ -150,10 +150,22 @@ def _header_findings(message, add):
         )
 
 
+def as_browser(href: str) -> str:
+    """Normalise a link the way a browser does before following it."""
+    href = re.sub(r"[\t\r\n]", "", href.strip())
+    if href.startswith(("//", "\\\\")):
+        href = "https:" + href
+    match = re.match(r"(https?|ftp):[/\\]*", href, re.IGNORECASE)
+    if match:
+        rest, mark, query = href[match.end() :].partition("?")
+        href = f"{match[1].lower()}://{rest.replace(chr(92), '/')}{mark}{query}"
+    return href
+
+
 def _link_findings(links, add):
     seen = set()
     for href, text in links:
-        href = href.strip()
+        href = as_browser(href)
         if (href, text) in seen:
             continue
         seen.add((href, text))

@@ -13,6 +13,7 @@ Covers cron, systemd units in `/etc` and user directories, launch agents and
 daemons, shell profiles, `rc.local`, `ld.so.preload`, Windows run and Winlogon
 keys (`reg export`) and scheduled tasks (`schtasks /query /tn NAME /xml`).
 
-With `--root`, links leading outside the root are reported and not followed; that
-includes absolute links inside a mounted image. Ordinary entries are `info`, so
-review those too: a plain-looking command can still be malicious.
+With `--root`, links are followed as the imaged system would follow them: an
+absolute target starts at the root, so your own files are never read. A link
+whose target is not in the image is reported as `broken-link`. Ordinary entries
+are `info`, so review those too: a plain-looking command can still be malicious.

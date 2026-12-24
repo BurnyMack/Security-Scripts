@@ -69,16 +69,18 @@ def body(args, logger):
             new = packet.flags & pcap.TCP_SYN and not packet.flags & pcap.TCP_ACK
         else:
             new = packet.dport not in QUIET_UDP_PORTS
-        # One source port is one TCP connection attempt (retransmissions repeat
-        # it) or one UDP exchange, until it has been quiet for a minute.
+        # TCP: retransmitted SYNs repeat the source port within a minute. UDP has
+        # no handshake, so a new exchange is one that follows a quiet gap.
         previous = last_port.get((key, packet.sport))
-        if new and previous and (packet.time - previous).total_seconds() < 60:
-            new = False
+        if new and previous:
+            gap = (packet.time - previous).total_seconds()
+            new = gap >= (60 if packet.proto == "tcp" else max(args.min_interval, 1.0))
         if new and (key in connections or len(connections) < MAX_PAIRS):
             times = connections.setdefault(key, [])
             if len(times) < MAX_TIMES:
                 times.append(packet.time)
-        if previous or len(last_port) < MAX_NAMES:
+        opened = packet.proto == "udp" or packet.flags & pcap.TCP_SYN
+        if opened and (previous or len(last_port) < MAX_NAMES):
             last_port[key, packet.sport] = packet.time
 
         if packet.proto == "udp" and packet.dport == 53:

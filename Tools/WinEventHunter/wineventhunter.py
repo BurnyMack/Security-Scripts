@@ -26,6 +26,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from secscripts.findings import finding, parse_time  # noqa: E402
+from secscripts.indicators import ENCODED_POWERSHELL, PIPE_TO_SHELL  # noqa: E402
 from secscripts.safeio import InputError, parse_xml, read_text  # noqa: E402
 from secscripts.timewindow import add_logon_thresholds, logon_attacks  # noqa: E402
 from secscripts.tool import build_tool_parser, run  # noqa: E402
@@ -33,7 +34,8 @@ from secscripts.tool import build_tool_parser, run  # noqa: E402
 TOOL = "wineventhunter"
 ADMIN_SIDS = ("S-1-5-32-544", "-512", "-519")  # Administrators, Domain and Enterprise Admins
 SUSPICIOUS_SCRIPT = re.compile(
-    r"\s-e(?:nc|ncodedcommand)\b|FromBase64String|DownloadString|DownloadFile|\bIEX\b"
+    rf"{ENCODED_POWERSHELL}|{PIPE_TO_SHELL}"
+    r"|\s-e(?:nc|ncodedcommand)\b|FromBase64String|DownloadString|DownloadFile|\bIEX\b"
     r"|Invoke-Expression|Invoke-Mimikatz|Net\.WebClient|-ExecutionPolicy\s+Bypass|AmsiUtils",
     re.IGNORECASE,
 )
@@ -115,7 +117,7 @@ def from_csv(text, name, dayfirst):
                 "ScriptBlockText": message,
             }
             for key, label in _CSV_FIELDS.items():
-                values = re.findall(rf"(?:{label}):[ \t]*([^\n]*)", message)
+                values = re.findall(rf"(?m)^[ \t]*(?:{label}):[ \t]*([^\n]*)", message)
                 if values:
                     # The last "Account Name" is the target, not the reporter.
                     record[key] = values[-1].strip()

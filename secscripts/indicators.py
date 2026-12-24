@@ -8,6 +8,16 @@ import re
 from collections import Counter
 from urllib.parse import urlsplit
 
+# PowerShell accepts any prefix of -EncodedCommand.
+ENCODED_POWERSHELL = (
+    r"\b(?:powershell|pwsh)(?:\.exe)?\b[^\r\n]{0,200}?\s[-/]e(?:c|n[codema]{0,12})?"
+    r"\s+[A-Za-z0-9+/=]{4,}"
+)
+# A download piped into a shell, however the shell is spelled.
+PIPE_TO_SHELL = (
+    r"\b(?:curl|wget)\b[^|\n]{0,300}\|\s*(?:sudo\s+(?:-\S+\s+){0,5})?"
+    r"(?:(?:/usr)?(?:/local)?/bin/)?(?:env\s+)?(?:ba|z|da)?sh\b"
+)
 _URL = re.compile(r"\b(?:https?|ftp)://[^\s<>\"'`\x00-\x1f]+", re.IGNORECASE)
 _EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,10}[A-Za-z]{2,24}\b")
 _IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?!\w|\.\d)")

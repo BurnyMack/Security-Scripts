@@ -24,6 +24,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from secscripts.findings import finding  # noqa: E402
+from secscripts.indicators import ENCODED_POWERSHELL, PIPE_TO_SHELL  # noqa: E402
 from secscripts.rootfs import matches  # noqa: E402
 from secscripts.safeio import InputError, parse_xml, read_bytes, read_text  # noqa: E402
 from secscripts.tool import build_tool_parser, run  # noqa: E402
@@ -31,7 +32,7 @@ from secscripts.tool import build_tool_parser, run  # noqa: E402
 TOOL = "persistencehunter"
 SUSPICIOUS = re.compile(
     r"/tmp/|/dev/shm/|/var/tmp/|/dev/tcp/"
-    r"|\b(?:curl|wget)\b[^|\n]{0,300}\|\s*(?:ba|z)?sh\b"
+    rf"|{PIPE_TO_SHELL}|{ENCODED_POWERSHELL}"
     r"|\bbase64\s+(?:-d\b|--decode)|\bnc(?:at)?\b[^\n]{0,80}\s-e\s|\bpython[\d.]*\s+-c\s"
     r"|\\temp\\|\\users\\public\\|\\appdata\\|\s-e(?:nc|ncodedcommand)\s"
     r"|\bmshta\b|\brundll32\b[^\n]{0,80}javascript|\bregsvr32\b[^\n]{0,80}/i:http",
@@ -121,7 +122,7 @@ def scan_root(root: Path, out: Collector, max_bytes, logger):
         for name, real in matches(root, patterns):
             seen += 1
             if real is None:
-                out.add("info", "outside-root", "link points outside the root; not read", name)
+                out.add("info", "broken-link", "link target is not inside the root", name)
                 continue
             try:
                 data = read_bytes(real, max_bytes)

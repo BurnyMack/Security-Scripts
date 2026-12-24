@@ -10,7 +10,9 @@ python Tools/WebAttackDetector/webattackdetector.py access.log --output-format j
 
 Hits are grouped by client, attack and whether the server answered 2xx: a
 successful one is `high`. Matching is signature-based, so it will miss novel or
-heavily obfuscated payloads, and POST bodies are not in access logs. Try it:
+heavily obfuscated payloads, and POST bodies are not in access logs. Lines over
+1 MiB are not examined and are reported as `oversized-line`; a warning counts
+every line that could not be read. Try it:
 
 ```
 python Tools/WebAttackDetector/make_sample.py /tmp/web && python Tools/WebAttackDetector/webattackdetector.py /tmp/web/access.log

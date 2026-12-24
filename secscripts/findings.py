@@ -89,6 +89,8 @@ def sanitize_text(value: str) -> str:
 def sanitize_csv(value: str) -> str:
     """Make a cell safe to open in a spreadsheet (no formula evaluation)."""
     value = sanitize_text(value)
+    if value.strip() == "-":  # the usual "no value" marker in logs
+        return value
     if value.lstrip().startswith(_FORMULA_PREFIXES):
         return "'" + value
     return value

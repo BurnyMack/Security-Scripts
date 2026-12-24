@@ -25,11 +25,20 @@ if __package__ in (None, ""):
 
 from LogParse.LogParse import LogParse  # noqa: E402
 from secscripts.cli import EXIT_ERROR, EXIT_OK, build_parser  # noqa: E402
+from secscripts.findings import sanitize_csv, sanitize_text  # noqa: E402
 from secscripts.log import configure  # noqa: E402
 from secscripts.output import emit, render  # noqa: E402
 
 _FORMAT_CHOICES = ["apache", "iis", "syslog", "cef", "pcap", "yara"]
 _EXTENSION = {"json": "json", "csv": "csv", "text": "txt"}
+
+
+def _neutralise(records, output_format):
+    """Log fields are attacker-written: no formulas or control characters."""
+    if output_format == "json":  # json escapes control characters itself
+        return records
+    clean = sanitize_text if output_format == "text" else sanitize_csv
+    return [{key: clean(str(value)) for key, value in record.items()} for record in records]
 
 
 def _write_stdout_format(records, output_format, output_dir, log_format, logger):
@@ -102,6 +111,7 @@ def main(argv=None):
     if not records:
         logger.warning("no %s records matched in %s", log_format, path)
 
+    records = _neutralise(records, args.output_format)
     try:
         if args.output_format == "xlsx":
             _write_xlsx(records, output_dir, log_format, logger)

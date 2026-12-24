@@ -24,7 +24,7 @@ if __package__ in (None, ""):
 
 from secscripts import indicators  # noqa: E402
 from secscripts.findings import finding  # noqa: E402
-from secscripts.indicators import entropy  # noqa: E402
+from secscripts.indicators import ENCODED_POWERSHELL, PIPE_TO_SHELL, entropy  # noqa: E402
 from secscripts.safeio import InputError, read_bytes  # noqa: E402
 from secscripts.tool import build_tool_parser, positive_int, run  # noqa: E402
 
@@ -63,7 +63,8 @@ EXTENSIONS = {
 }
 EXPECTED = {ext: kind for kind, names in EXTENSIONS.items() for ext in names.split()}
 RULES = (
-    ("encoded PowerShell", rb"powershell[^\r\n]{0,200}?\s-e(?:nc|ncodedcommand)?\s"),
+    ("encoded PowerShell", ENCODED_POWERSHELL.encode()),
+    ("download piped to a shell", PIPE_TO_SHELL.encode()),
     ("download cradle", rb"DownloadString\s*\(|DownloadFile\s*\(|Invoke-Expression|\bIEX\s*\("),
     ("process injection API", rb"VirtualAllocEx|WriteProcessMemory|CreateRemoteThread"),
     ("reverse shell", rb"/dev/tcp/|\bnc(?:at)?\s+-e\s|bash\s+-i\s+>&"),

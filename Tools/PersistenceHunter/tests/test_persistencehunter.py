@@ -22,7 +22,7 @@ def test_symlinks_cannot_escape_the_root(tmp_path, capsys):
     (root / "etc" / "cron.d" / "direct").symlink_to(secret)
     (root / "etc" / "cron.daily").symlink_to(tmp_path)  # a directory link
     records = _run(capsys, "--root", str(root))
-    assert {r["category"] for r in records} == {"outside-root"}
+    assert {r["category"] for r in records} == {"broken-link"}
     assert "analyst-only" not in json.dumps(records)
 
 

@@ -60,10 +60,15 @@ def check_ooxml(data, add, max_bytes):
         if len(members) > MAX_MEMBERS:
             raise InputError(f"more than {MAX_MEMBERS} parts in the document")
         budget = max_bytes
+        types = next(m for m in members if m.filename == "[Content_Types].xml")
+        if b"vbaProject" in read_zip_member(archive, types, budget):
+            add("high", "macro", "declares a VBA macro project")
         for member in members:
             name = member.filename.lower()
             if name.endswith("vbaproject.bin"):
                 add("high", "macro", f"contains a VBA macro project ({member.filename})")
+            elif "/macrosheets/" in name:
+                add("high", "macro", f"contains an Excel 4.0 macro sheet ({member.filename})")
             elif "/embeddings/" in name:
                 add("medium", "embedded-object", f"embedded object {member.filename}")
             elif "/activex/" in name and name.endswith(".bin"):
@@ -81,9 +86,11 @@ def check_ooxml(data, add, max_bytes):
 
 def _check_relationships(content, member, add):
     for node in parse_xml(content, member):
+        kind = node.get("Type", "").rsplit("/", 1)[-1]
+        if kind == "vbaProject":
+            add("high", "macro", f"links a VBA macro project ({node.get('Target', '')})")
         if node.get("TargetMode") != "External":
             continue
-        kind = node.get("Type", "").rsplit("/", 1)[-1]
         target = indicators.defang(node.get("Target", ""))
         if kind == "hyperlink":
             add("info", "hyperlink", target, target=target)
@@ -115,24 +122,28 @@ def check_ole(data, add):
     names = {part.lower() for entry in entries for part in entry}
     if names & {"macros", "vba", "_vba_project", "_vba_project_cur"}:
         add("high", "macro", "contains VBA macro streams")
-    if names & {"objectpool", "\x01ole10native", "mbd"}:
+    embedded = names & {"objectpool", "\x01ole10native"}
+    if embedded or any(re.fullmatch(r"mbd[0-9a-f]{8}", n) for n in names):
         add("medium", "embedded-object", "contains an embedded OLE object")
     if "encryptedpackage" in names:
         add("info", "encrypted", "is password protected, so content cannot be checked")
 
 
 def _pdf_streams(data):
-    """Yield the raw bytes of each stream, in one forward pass."""
-    position = 0
-    while True:
-        start = data.find(b"stream", position)
-        if start < 0:
-            return
-        end = data.find(b"endstream", start + 6)
-        if end < 0:
-            return
-        yield data[start + 6 : end].lstrip(b"\r\n")
-        position = end + 9
+    """Yield a view from each ``stream`` keyword to the next ``endstream``.
+
+    Every occurrence is tried on its own, so a decoy in a comment or string
+    cannot swallow the real stream that follows it.
+    """
+    view = memoryview(data)
+    end = -1
+    for match in re.finditer(rb"stream\r?\n", data):
+        start = match.end()
+        if end < start:
+            end = data.find(b"endstream", start)
+            if end < 0:
+                end = len(data)
+        yield view[start:end]
 
 
 def check_pdf(data, add, max_bytes):

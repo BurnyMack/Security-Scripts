@@ -24,16 +24,17 @@ if __package__ in (None, ""):
 from LogParse.LogParse import LogParse  # noqa: E402
 from secscripts.findings import finding  # noqa: E402
 from secscripts.logtime import parse_offset, syslog_times  # noqa: E402
-from secscripts.safeio import InputError, read_text  # noqa: E402
+from secscripts.safeio import MAX_LINE, InputError, read_text  # noqa: E402
 from secscripts.timewindow import add_logon_thresholds, logon_attacks  # noqa: E402
 from secscripts.tool import build_tool_parser, run  # noqa: E402
 
 TOOL = "authbruteforce"
-MAX_LINE = 8192
 MAX_REPEAT = 1000
 # The user name is chosen by the attacker and may itself contain " from ...", so
 # both patterns take the LAST " from <address> port <n>" on the line.
-_FAILED = re.compile(r"^Failed \S+ for (?:invalid user )?(.*) from (\S+) port \d+(?: ssh\d)?$")
+_FAILED = re.compile(
+    r"^Failed \S+ for (?:invalid user )?(.*) from (\S+) port \d+(?: ssh\d)?(?:: .*)?$"
+)
 _ACCEPTED = re.compile(r"^Accepted \S+ for (.*) from (\S+) port \d+(?: ssh\d)?(?:: .*)?$")
 _REPEATED = re.compile(r"^message repeated (\d+) times: \[ (.*)\]$")
 

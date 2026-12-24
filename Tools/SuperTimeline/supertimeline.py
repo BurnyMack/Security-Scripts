@@ -27,11 +27,10 @@ if __package__ in (None, ""):
 from LogParse.LogParse import LogParse  # noqa: E402
 from secscripts.findings import SEVERITIES, finding, parse_time  # noqa: E402
 from secscripts.logtime import parse_offset, syslog_times  # noqa: E402
-from secscripts.safeio import InputError, parse_json, read_text  # noqa: E402
+from secscripts.safeio import MAX_LINE, InputError, parse_json, read_text  # noqa: E402
 from secscripts.tool import build_tool_parser, run  # noqa: E402
 
 TOOL = "supertimeline"
-MAX_LINE = 16384
 
 
 def _from_record(record, source):
@@ -80,13 +79,19 @@ def from_csv(text, source, time_column):
         raise InputError(f"{source} is not valid CSV: {exc}") from exc
 
 
-def from_log(text, source, year, zone):
-    lines = [x for x in text.splitlines(keepends=True) if len(x) <= MAX_LINE]
+def from_log(text, source, year, zone, logger):
+    every = text.splitlines(keepends=True)
+    lines = [x for x in every if len(x) <= MAX_LINE]
     parser = LogParse(source, lines=lines)
     log_format = parser.detect()
     if log_format not in ("apache", "iis", "syslog"):
         raise InputError(f"{source}: {log_format} logs have no timeline support")
     records = parser.parse(log_format)
+    expected = sum(1 for x in every if x.strip() and not x.startswith("#"))
+    if expected > len(records):
+        logger.warning(
+            "%s: skipped %d line(s) that could not be read", source, expected - len(records)
+        )
     if log_format == "syslog":
         times = syslog_times([r["Timestamp"] for r in records], year, zone, datetime.now(UTC))
         return [
@@ -117,7 +122,7 @@ def from_log(text, source, year, zone):
     return events
 
 
-def load(path, args):
+def load(path, args, logger):
     text = read_text(path, args.max_bytes)
     stripped = text.lstrip()
     if stripped.startswith(("{", "[")):
@@ -129,7 +134,7 @@ def load(path, args):
     is_findings = header.startswith("timestamp,tool,severity,")
     if args.time_column and args.time_column in header or is_findings:
         return from_csv(text, path, None if is_findings else args.time_column)
-    return from_log(text, path, args.year, parse_offset(args.tz))
+    return from_log(text, path, args.year, parse_offset(args.tz), logger)
 
 
 def body(args, logger):
@@ -143,7 +148,7 @@ def body(args, logger):
 
     events = []
     for path in args.paths:
-        events.extend(load(path, args))
+        events.extend(load(path, args, logger))
 
     timed = [(parse_time(e["timestamp"]), e) for e in events]
     undated = sum(1 for when, _ in timed if when is None)

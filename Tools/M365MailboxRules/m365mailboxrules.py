@@ -27,9 +27,10 @@ from secscripts.tool import build_tool_parser, run  # noqa: E402
 
 TOOL = "m365mailboxrules"
 RULE_OPERATIONS = {"new-inboxrule", "set-inboxrule", "updateinboxrules", "set-mailbox",
-                   "new-transportrule"}  # fmt: skip
+                   "new-transportrule", "set-transportrule"}  # fmt: skip
 FORWARD = ("forwardto", "redirectto", "forwardasattachmentto", "forwardingsmtpaddress",
-           "forwardingaddress")  # fmt: skip
+           "forwardingaddress", "redirectmessageto", "blindcopyto", "copyto",
+           "addtorecipients")  # fmt: skip
 HIDING_FOLDERS = ("rss", "conversation history", "deleted items", "junk", "archive")
 KEYWORDS = re.compile(r"invoice|payment|bank|password|security|phish|hack|suspicious|payroll", re.I)
 _ADDRESS = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
@@ -80,11 +81,13 @@ def check_rule(event, internal, add):
 
     deletes = settings.get("deletemessage", "").lower() == "true" or "delete" in actions.lower()
     folder = settings.get("movetofolder", "").lower()
+    if not folder and "move" in actions.lower():
+        folder = actions.lower()
     hidden = any(part in folder for part in HIDING_FOLDERS)
     if deletes or hidden:
         words = " ".join(v for k, v in settings.items() if "contains" in k)
         severity = "high" if KEYWORDS.search(words) else "medium"
-        what = "deletes mail" if deletes else f"moves mail to {folder}"
+        what = "deletes mail" if deletes else f"moves mail to {folder[:100]}"
         add(severity, "hiding-rule", f"{user}: rule {rule!r} {what}", event,
             user=user, rule=rule, words=words)  # fmt: skip
     if ("name" in settings or "rulename" in settings) and not rule.strip(" .,;_-"):
