@@ -15,14 +15,15 @@ timestamps carry no year or zone: see --year and --tz.
 
 import re
 import sys
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from LogParse.LogParse import LogParse  # noqa: E402
-from secscripts.findings import finding, parse_time  # noqa: E402
+from secscripts.findings import finding  # noqa: E402
+from secscripts.logtime import parse_offset, syslog_times  # noqa: E402
 from secscripts.safeio import InputError, read_text  # noqa: E402
 from secscripts.timewindow import add_logon_thresholds, logon_attacks  # noqa: E402
 from secscripts.tool import build_tool_parser, run  # noqa: E402
@@ -35,51 +36,6 @@ MAX_REPEAT = 1000
 _FAILED = re.compile(r"^Failed \S+ for (?:invalid user )?(.*) from (\S+) port \d+(?: ssh\d)?$")
 _ACCEPTED = re.compile(r"^Accepted \S+ for (.*) from (\S+) port \d+(?: ssh\d)?(?:: .*)?$")
 _REPEATED = re.compile(r"^message repeated (\d+) times: \[ (.*)\]$")
-
-
-def parse_offset(text: str) -> timezone:
-    """``+01:00`` style offsets for --tz."""
-    match = re.fullmatch(r"([+-])(\d\d):?(\d\d)", text)
-    if not match:
-        raise ValueError(f"not a UTC offset: {text!r}")
-    delta = timedelta(hours=int(match[2]), minutes=int(match[3]))
-    return timezone(delta if match[1] == "+" else -delta)
-
-
-def syslog_times(stamps, year, zone, now):
-    """Turn syslog timestamps (file order) into aware datetimes.
-
-    Classic stamps get ``year`` for the first line, moving to the next year when
-    the month runs backwards. Without ``year`` the latest is kept out of the
-    future.
-    """
-    results, current, previous = [], year or now.year, None
-    classic = []
-    for stamp in stamps:
-        if stamp[:1].isdigit():
-            results.append(parse_time(stamp))
-            continue
-        try:
-            # 2000 is a leap year, so "Feb 29" parses.
-            parsed = datetime.strptime(f"2000 {stamp}", "%Y %b %d %H:%M:%S")
-        except ValueError:
-            results.append(None)
-            continue
-        if previous is not None and previous - parsed.month > 6:
-            current += 1
-        previous = parsed.month
-        classic.append((len(results), parsed))
-        try:
-            results.append(parsed.replace(year=current, tzinfo=zone))
-        except ValueError:  # 29 February in a common year
-            results.append(None)
-    if year is None and classic:
-        latest = max((results[i] for i, _ in classic if results[i]), default=None)
-        if latest and latest > now + timedelta(days=1):
-            for index, _ in classic:
-                if results[index]:
-                    results[index] = results[index].replace(year=results[index].year - 1)
-    return results
 
 
 def body(args, logger):
